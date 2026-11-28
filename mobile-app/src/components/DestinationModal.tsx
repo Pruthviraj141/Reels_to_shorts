@@ -11,186 +11,116 @@ interface Props {
   onSubmit: (url: string, destination: 'youtube' | 'facebook' | 'all', instructions: string) => Promise<void>;
 }
 
-export const DestinationModal: React.FC<Props> = ({
-  initialUrl = '',
-  sharedCaption,
-  accounts,
-  onClose,
-  onSubmit
-}) => {
-  const [url, setUrl] = useState(initialUrl);
-  const [destination, setDestination] = useState<'youtube' | 'facebook' | 'all'>('all');
-  const [instructions, setInstructions] = useState('');
+export const DestinationModal: React.FC<Props> = ({ initialUrl = '', sharedCaption, accounts, onClose, onSubmit }) => {
+  const [url, setUrl]         = useState(initialUrl);
+  const [dest, setDest]       = useState<'youtube' | 'facebook' | 'all'>('all');
+  const [note, setNote]       = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError]     = useState<string | null>(null);
 
-  const ytConnected = accounts?.youtube.connected ?? false;
-  const fbConnected = accounts?.facebook.connected ?? false;
+  const ytOk = accounts?.youtube.connected ?? false;
+  const fbOk = accounts?.facebook.connected ?? false;
 
   const handlePaste = async () => {
     try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        const text = await navigator.clipboard.readText();
-        if (text) setUrl(text.trim());
-      }
-    } catch {
-      // ignore
-    }
+      const text = await navigator.clipboard.readText();
+      if (text) setUrl(text.trim());
+    } catch {}
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanUrl = url.trim();
-    if (!cleanUrl) {
-      setError('Please enter an Instagram Reel URL');
-      return;
-    }
-    if (!cleanUrl.includes('instagram.com/')) {
-      setError('Only valid Instagram Reel or post URLs are supported (e.g. https://www.instagram.com/reel/...)');
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
-      await onSubmit(cleanUrl, destination, instructions);
-    } catch (err: any) {
-      setError(err.message || 'Submission failed');
-    } finally {
-      setLoading(false);
-    }
+    const clean = url.trim();
+    if (!clean) { setError('Enter a Reel URL'); return; }
+    if (!clean.includes('instagram.com/')) { setError('Must be an instagram.com URL (e.g. https://www.instagram.com/reel/...)'); return; }
+    setLoading(true); setError(null);
+    try { await onSubmit(clean, dest, note); }
+    catch (e: any) { setError(e.message || 'Submission failed'); }
+    finally { setLoading(false); }
   };
 
   return (
-    <div className="ios-sheet-backdrop" onClick={onClose}>
-      <div className="ios-sheet-container" onClick={(e) => e.stopPropagation()}>
-        {/* iOS Drag Handle */}
-        <div className="ios-drag-handle" />
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={e => e.stopPropagation()}>
+        <div className="drag-handle" />
 
-        <div className="ios-sheet-header">
-          <div>
-            <h2 className="ios-sheet-title">Publish Reel</h2>
-            <p className="ios-sheet-subtitle">Cross-post to Shorts & Reels</p>
-          </div>
-          <button className="ios-close-btn" onClick={onClose} aria-label="Close">
-            <X size={18} strokeWidth={2.5} />
-          </button>
+        <div className="sheet-header">
+          <span className="sheet-title">Publish Reel</span>
+          <button className="close-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
 
-        {error && (
-          <div className="ios-error-callout">
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <div className="error-callout">{error}</div>}
 
-        <form onSubmit={handleSubmit}>
-          {/* Reel URL Input Field */}
-          <div className="ios-section-label" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.82rem' }}>Reel URL</div>
-          <div className="ios-url-input-box">
-            <div className="ios-url-icon">
-              <Link size={16} />
+        <form onSubmit={handleSubmit} className="sheet-gap">
+          {/* URL */}
+          <div>
+            <p className="section-label">Reel URL</p>
+            <div className="url-box">
+              <Link size={15} className="url-box-icon" />
+              <input
+                className="url-field"
+                type="url"
+                placeholder="https://www.instagram.com/reel/..."
+                value={url}
+                onChange={e => setUrl(e.target.value)}
+                autoFocus={!initialUrl}
+                required
+              />
+              <button type="button" className="paste-btn" onClick={handlePaste}>
+                <ClipboardPaste size={13} />Paste
+              </button>
             </div>
-            <input
-              type="url"
-              className="ios-url-text-field"
-              placeholder="https://www.instagram.com/reel/..."
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              autoFocus={!initialUrl}
-              required
-            />
-            <button type="button" className="ios-paste-btn" onClick={handlePaste} title="Paste from clipboard">
-              <ClipboardPaste size={15} />
-              <span>Paste</span>
-            </button>
+            {sharedCaption && <p className="caption-snippet mt8">"{sharedCaption.slice(0, 100)}..."</p>}
           </div>
 
-          {sharedCaption && (
-            <p className="ios-caption-snippet">"{sharedCaption.slice(0, 110)}..."</p>
-          )}
-
-          <div className="ios-section-label" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.82rem' }}>Destination</div>
-          
-          <div className="ios-dest-group">
-            {/* Both YouTube & Facebook (Recommended) */}
-            <div
-              className={`ios-dest-row ${destination === 'all' ? 'selected' : ''} ${(!ytConnected && !fbConnected) ? 'disabled' : ''}`}
-              onClick={() => (ytConnected || fbConnected) && setDestination('all')}
-            >
-              <div className="ios-dest-icon both">
-                <Globe size={18} />
-              </div>
-              <div className="ios-dest-details">
-                <div className="ios-dest-name">All Platforms</div>
-                <div className="ios-dest-status">YouTube Shorts + Facebook Reels</div>
-              </div>
-              <div className={`ios-radio-circle ${destination === 'all' ? 'active' : ''}`}>
-                {destination === 'all' && <Check size={14} strokeWidth={3} />}
-              </div>
-            </div>
-
-            {/* YouTube Shorts */}
-            <div
-              className={`ios-dest-row ${destination === 'youtube' ? 'selected' : ''} ${!ytConnected ? 'disabled' : ''}`}
-              onClick={() => ytConnected && setDestination('youtube')}
-            >
-              <div className="ios-dest-icon yt">
-                <YoutubeIcon size={18} />
-              </div>
-              <div className="ios-dest-details">
-                <div className="ios-dest-name">YouTube Shorts Only</div>
-                <div className="ios-dest-status">
-                  {ytConnected ? accounts?.youtube.channel_name || 'Connected' : 'Not Connected'}
+          {/* Destinations */}
+          <div>
+            <p className="section-label">Destination</p>
+            <div className="dest-group">
+              <div className={`dest-row ${dest === 'all' ? 'selected' : ''} ${!ytOk && !fbOk ? 'disabled' : ''}`}
+                onClick={() => (ytOk || fbOk) && setDest('all')}>
+                <div className="dest-icon all"><Globe size={18} color="var(--text2)" /></div>
+                <div className="dest-info">
+                  <div className="dest-name">All platforms</div>
+                  <div className="dest-sub">YouTube Shorts + Facebook Reels</div>
                 </div>
+                <div className={`radio ${dest === 'all' ? 'on' : ''}`}>{dest === 'all' && <Check size={12} strokeWidth={3} color="#fff" />}</div>
               </div>
-              <div className={`ios-radio-circle ${destination === 'youtube' ? 'active' : ''}`}>
-                {destination === 'youtube' && <Check size={14} strokeWidth={3} />}
-              </div>
-            </div>
 
-            {/* Facebook Reels */}
-            <div
-              className={`ios-dest-row ${destination === 'facebook' ? 'selected' : ''} ${!fbConnected ? 'disabled' : ''}`}
-              onClick={() => fbConnected && setDestination('facebook')}
-            >
-              <div className="ios-dest-icon fb">
-                <FacebookIcon size={18} />
-              </div>
-              <div className="ios-dest-details">
-                <div className="ios-dest-name">Facebook Reels Only</div>
-                <div className="ios-dest-status">
-                  {fbConnected ? accounts?.facebook.page_name || 'Connected' : 'Not Connected'}
+              <div className={`dest-row ${dest === 'youtube' ? 'selected' : ''} ${!ytOk ? 'disabled' : ''}`}
+                onClick={() => ytOk && setDest('youtube')}>
+                <div className="dest-icon yt"><YoutubeIcon size={18} /></div>
+                <div className="dest-info">
+                  <div className="dest-name">YouTube Shorts only</div>
+                  <div className="dest-sub">{ytOk ? accounts?.youtube.channel_name || 'Connected' : 'Not connected'}</div>
                 </div>
+                <div className={`radio ${dest === 'youtube' ? 'on' : ''}`}>{dest === 'youtube' && <Check size={12} strokeWidth={3} color="#fff" />}</div>
               </div>
-              <div className={`ios-radio-circle ${destination === 'facebook' ? 'active' : ''}`}>
-                {destination === 'facebook' && <Check size={14} strokeWidth={3} />}
+
+              <div className={`dest-row ${dest === 'facebook' ? 'selected' : ''} ${!fbOk ? 'disabled' : ''}`}
+                onClick={() => fbOk && setDest('facebook')}>
+                <div className="dest-icon fb"><FacebookIcon size={18} /></div>
+                <div className="dest-info">
+                  <div className="dest-name">Facebook Reels only</div>
+                  <div className="dest-sub">{fbOk ? accounts?.facebook.page_name || 'Connected' : 'Not connected'}</div>
+                </div>
+                <div className={`radio ${dest === 'facebook' ? 'on' : ''}`}>{dest === 'facebook' && <Check size={12} strokeWidth={3} color="#fff" />}</div>
               </div>
             </div>
           </div>
 
-          {/* AI Instructions */}
-          <div className="ios-section-label" style={{ marginTop: '1.25rem', textTransform: 'none', letterSpacing: 'normal', fontSize: '0.82rem' }}>Caption note (optional)</div>
-          <div className="ios-input-wrapper">
-            <Sparkles size={16} className="ios-input-icon" />
-            <input
-              type="text"
-              className="ios-text-input"
-              placeholder="e.g. Short caption, 3 hashtags"
-              value={instructions}
-              onChange={(e) => setInstructions(e.target.value)}
-            />
+          {/* Note */}
+          <div>
+            <p className="section-label">Caption note (optional)</p>
+            <div className="url-box">
+              <Sparkles size={15} className="url-box-icon" />
+              <input className="url-field" type="text" placeholder="e.g. 3 hashtags, hype tone" value={note} onChange={e => setNote(e.target.value)} />
+            </div>
           </div>
 
-          <div className="ios-sheet-actions">
-            <button
-              type="submit"
-              className="ios-primary-btn"
-              disabled={loading || (!ytConnected && !fbConnected) || !url.trim()}
-            >
-              <Send size={16} />
-              <span>{loading ? 'Publishing...' : 'Start Cross-Post'}</span>
-            </button>
-          </div>
+          <button type="submit" className="btn-full primary" disabled={loading || (!ytOk && !fbOk) || !url.trim()}>
+            <Send size={15} />{loading ? 'Starting...' : 'Start cross-post'}
+          </button>
         </form>
       </div>
     </div>

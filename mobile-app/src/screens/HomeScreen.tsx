@@ -1,20 +1,7 @@
 import React, { useState } from 'react';
-import { 
-  Play, 
-  Clock, 
-  AlertCircle, 
-  RotateCcw, 
-  Zap, 
-  ExternalLink, 
-  Plus, 
-  CheckCircle2, 
-  Loader2, 
-  RefreshCw,
-  Download,
-  FileCheck2,
-  Sparkles,
-  Share2,
-  ListOrdered
+import {
+  Play, Clock, AlertCircle, RotateCcw, Zap,
+  ExternalLink, Plus, CheckCircle2, Loader2, RefreshCw
 } from 'lucide-react';
 import { YoutubeIcon, FacebookIcon } from '../components/Icons';
 import type { Job } from '../types';
@@ -28,377 +15,204 @@ interface Props {
   onNavigateToSettings?: () => void;
 }
 
-const ACTIVE_STATUSES = [
-  'RECEIVED', 
-  'DOWNLOADING', 
-  'EXTRACTING_METADATA', 
-  'VALIDATING_VIDEO', 
-  'GENERATING_CAPTION', 
-  'UPLOADING_X', 
-  'UPLOADING_YOUTUBE', 
-  'UPLOADING_FACEBOOK', 
-  'CLEANUP'
-];
+const ACTIVE = ['RECEIVED','DOWNLOADING','EXTRACTING_METADATA','VALIDATING_VIDEO','GENERATING_CAPTION','UPLOADING_X','UPLOADING_YOUTUBE','UPLOADING_FACEBOOK','CLEANUP'];
 
-export const HomeScreen: React.FC<Props> = ({
-  jobs,
-  activeJobId,
-  onRefresh,
-  onOpenManualModal,
-  onNavigateToSettings
-}) => {
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+function progressFromStatus(s: string): number {
+  const map: Record<string, number> = { RECEIVED: 10, DOWNLOADING: 25, EXTRACTING_METADATA: 35, VALIDATING_VIDEO: 50, GENERATING_CAPTION: 65, UPLOADING_YOUTUBE: 80, UPLOADING_FACEBOOK: 90, UPLOADING_X: 85, CLEANUP: 95 };
+  return map[s] ?? 15;
+}
 
-  const processingJob = jobs.find(j => ACTIVE_STATUSES.includes(j.status));
+function labelFromStatus(s: string): string {
+  const map: Record<string, string> = { RECEIVED: 'Starting...', DOWNLOADING: 'Downloading reel...', EXTRACTING_METADATA: 'Reading metadata...', VALIDATING_VIDEO: 'Checking video format...', GENERATING_CAPTION: 'Generating captions...', UPLOADING_YOUTUBE: 'Uploading to YouTube...', UPLOADING_FACEBOOK: 'Uploading to Facebook...', UPLOADING_X: 'Posting to X...', CLEANUP: 'Finishing up...' };
+  return map[s] ?? s.replace(/_/g, ' ');
+}
+
+export const HomeScreen: React.FC<Props> = ({ jobs, activeJobId, onRefresh, onOpenManualModal, onNavigateToSettings }) => {
+  const [loading, setLoading] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+
+  const processingJob = jobs.find(j => ACTIVE.includes(j.status));
   const queuedJobs = jobs.filter(j => j.status === 'QUEUED');
-  const recentCompletedJobs = jobs.filter(j =>
-    ['SUCCESS', 'PARTIAL_SUCCESS', 'FAILED'].includes(j.status)
-  );
+  const spotlight = processingJob
+    || (activeJobId && activeJobId !== dismissed ? jobs.find(j => j.id === activeJobId) : null)
+    || queuedJobs[0]
+    || jobs.filter(j => ['SUCCESS','PARTIAL_SUCCESS','FAILED'].includes(j.status) && j.id !== dismissed)[0];
 
-  const spotlightJob =
-    processingJob ||
-    (activeJobId ? jobs.find(j => j.id === activeJobId) : null) ||
-    queuedJobs[0] ||
-    recentCompletedJobs[0];
-
-  const handleRunNow = async (jobId: string) => {
-    setActionLoading(jobId);
-    try {
-      await runNowJob(jobId);
-      onRefresh();
-    } catch (err: any) {
-      alert(err.message || 'Failed to trigger run now');
-    } finally {
-      setActionLoading(null);
-    }
+  const handleRunNow = async (id: string) => {
+    setLoading(id);
+    try { await runNowJob(id); onRefresh(); } catch (e: any) { alert(e.message); } finally { setLoading(null); }
+  };
+  const handleRetry = async (id: string) => {
+    setLoading(id);
+    try { await retryJob(id); onRefresh(); } catch (e: any) { alert(e.message); } finally { setLoading(null); }
   };
 
-  const handleRetry = async (jobId: string) => {
-    setActionLoading(jobId);
-    try {
-      await retryJob(jobId);
-      onRefresh();
-    } catch (err: any) {
-      alert(err.message || 'Failed to retry job');
-    } finally {
-      setActionLoading(null);
-    }
-  };
-
-  const renderStatusBadge = (status: string) => {
-    switch (status) {
-      case 'SUCCESS':
-        return (
-          <span className="ios-badge success">
-            <CheckCircle2 size={12} strokeWidth={2.5} />
-            <span>Published</span>
-          </span>
-        );
-      case 'QUEUED':
-        return (
-          <span className="ios-badge queued">
-            <Clock size={12} strokeWidth={2.5} />
-            <span>In Queue</span>
-          </span>
-        );
-      case 'FAILED':
-        return (
-          <span className="ios-badge failed">
-            <AlertCircle size={12} strokeWidth={2.5} />
-            <span>Failed</span>
-          </span>
-        );
-      default:
-        return (
-          <span className="ios-badge processing">
-            <Loader2 size={12} className="spin" strokeWidth={2.5} />
-            <span>{status.replace(/_/g, ' ')}</span>
-          </span>
-        );
-    }
-  };
-
-  // Helper to determine stage status for active job
-  const getStageState = (currentStatus: string, stage: 'download' | 'validate' | 'caption' | 'upload') => {
-    const statusOrder: Record<string, number> = {
-      'RECEIVED': 0,
-      'DOWNLOADING': 1,
-      'EXTRACTING_METADATA': 1,
-      'VALIDATING_VIDEO': 2,
-      'GENERATING_CAPTION': 3,
-      'UPLOADING_YOUTUBE': 4,
-      'UPLOADING_FACEBOOK': 4,
-      'CLEANUP': 4,
-      'SUCCESS': 5,
-      'PARTIAL_SUCCESS': 5,
-    };
-    const currentLevel = statusOrder[currentStatus] ?? 0;
-    const stageLevels = { download: 1, validate: 2, caption: 3, upload: 4 };
-    const targetLevel = stageLevels[stage];
-
-    if (currentLevel > targetLevel) return 'done';
-    if (currentLevel === targetLevel) return 'active';
-    return 'pending';
+  const Badge = ({ status }: { status: string }) => {
+    if (status === 'SUCCESS')      return <span className="badge success"><CheckCircle2 size={11} />Published</span>;
+    if (status === 'QUEUED')       return <span className="badge queued"><Clock size={11} />Queued</span>;
+    if (status === 'FAILED')       return <span className="badge failed"><AlertCircle size={11} />Failed</span>;
+    if (status === 'PARTIAL_SUCCESS') return <span className="badge queued">Partial</span>;
+    return <span className="badge active"><Loader2 size={11} className="spin" />{status.replace(/_/g,' ')}</span>;
   };
 
   return (
-    <div className="ios-screen-body">
-      {/* Top Banner Action */}
-      <div className="ios-screen-top-bar">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {/* Header */}
+      <div className="screen-header">
         <div>
-          <h1 className="ios-large-title">Pipeline</h1>
-          <p className="ios-headline-sub">
-            {processingJob ? '1 Reel actively cross-posting' : queuedJobs.length > 0 ? `${queuedJobs.length} Reels in Queue` : 'Ready to cross-post'}
+          <h1 className="page-title">Pipeline</h1>
+          <p className="page-sub">
+            {processingJob ? 'Processing a reel now' : queuedJobs.length > 0 ? `${queuedJobs.length} in queue` : 'Ready'}
           </p>
         </div>
-        <div className="ios-top-actions">
-          <button className="ios-icon-button" onClick={onRefresh} title="Refresh jobs">
-            <RefreshCw size={17} strokeWidth={2.2} />
-          </button>
-          <button className="ios-action-pill" onClick={onOpenManualModal}>
-            <Plus size={15} strokeWidth={2.5} />
-            <span>New Reel</span>
-          </button>
+        <div className="header-actions">
+          <button className="btn-icon" onClick={onRefresh}><RefreshCw size={15} /></button>
+          <button className="btn-pill" onClick={onOpenManualModal}><Plus size={14} />New Reel</button>
         </div>
       </div>
 
-      {/* Spotlight Card: Active Job or Latest Completed */}
-      {spotlightJob ? (
-        <div className="ios-card">
-          <div className="ios-card-top-meta">
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--ios-text)' }}>
-              {ACTIVE_STATUSES.includes(spotlightJob.status)
-                ? 'Processing'
-                : spotlightJob.status === 'QUEUED'
-                ? 'Queued'
-                : 'Latest'}
+      {/* Spotlight */}
+      {spotlight ? (
+        <div className="active-card">
+          <div className="active-card-header">
+            <span className="active-label">
+              {ACTIVE.includes(spotlight.status) ? 'Processing' : spotlight.status === 'QUEUED' ? 'Next up' : 'Latest'}
             </span>
-            {renderStatusBadge(spotlightJob.status)}
+            <Badge status={spotlight.status} />
           </div>
 
-          <div className="ios-reel-source-display">
-            <div className="ios-source-icon">IG</div>
-            <div className="ios-source-text">
-              <span className="ios-source-title">Instagram Reel</span>
-              <span className="ios-source-url-small">{spotlightJob.source_url}</span>
+          <div className="source-row">
+            <div className="ig-avatar">IG</div>
+            <div className="source-info">
+              <div className="source-name">Instagram Reel</div>
+              <div className="source-url">{spotlight.source_url}</div>
             </div>
           </div>
 
-          {/* Destinations Output Grid */}
-          <div className="ios-platform-grid">
-            {/* YouTube Shorts Box */}
-            <div className="ios-platform-item">
-              <div className="ios-p-header">
-                <div className="ios-p-brand yt">
-                  <YoutubeIcon size={14} />
-                </div>
-                <span className="ios-p-name">YouTube Short</span>
+          {ACTIVE.includes(spotlight.status) && (
+            <div className="progress-row">
+              <div className="progress-label">{labelFromStatus(spotlight.status)}</div>
+              <div className="progress-bar-bg">
+                <div className="progress-bar-fill" style={{ width: `${progressFromStatus(spotlight.status)}%` }} />
               </div>
-              <div className="ios-p-status-row">
-                <span className={`ios-mini-status ${spotlightJob.youtube_status.toLowerCase()}`}>
-                  {spotlightJob.youtube_status}
-                </span>
-                {spotlightJob.youtube_video_url && (
-                  <a
-                    href={spotlightJob.youtube_video_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ios-p-open-link"
-                  >
-                    <span>Open</span>
-                    <ExternalLink size={12} />
+            </div>
+          )}
+
+          <div className="platform-row">
+            <div className="platform-item">
+              <div className="platform-header">
+                <div className="platform-icon yt"><YoutubeIcon size={12} /></div>
+                <span className="platform-name">YouTube</span>
+              </div>
+              <div className="platform-status-row">
+                <span className={`platform-status ${spotlight.youtube_status.toLowerCase()}`}>{spotlight.youtube_status}</span>
+                {spotlight.youtube_video_url && (
+                  <a href={spotlight.youtube_video_url} target="_blank" rel="noreferrer" className="platform-link">
+                    Open <ExternalLink size={10} />
                   </a>
                 )}
               </div>
             </div>
-
-            {/* Facebook Reels Box */}
-            <div className="ios-platform-item">
-              <div className="ios-p-header">
-                <div className="ios-p-brand fb">
-                  <FacebookIcon size={14} />
-                </div>
-                <span className="ios-p-name">Facebook Reel</span>
+            <div className="platform-item">
+              <div className="platform-header">
+                <div className="platform-icon fb"><FacebookIcon size={12} /></div>
+                <span className="platform-name">Facebook</span>
               </div>
-              <div className="ios-p-status-row">
-                <span className={`ios-mini-status ${spotlightJob.facebook_status.toLowerCase()}`}>
-                  {spotlightJob.facebook_status}
-                </span>
-                {spotlightJob.facebook_post_url && (
-                  <a
-                    href={spotlightJob.facebook_post_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="ios-p-open-link"
-                  >
-                    <span>Open</span>
-                    <ExternalLink size={12} />
+              <div className="platform-status-row">
+                <span className={`platform-status ${spotlight.facebook_status.toLowerCase()}`}>{spotlight.facebook_status}</span>
+                {spotlight.facebook_post_url && (
+                  <a href={spotlight.facebook_post_url} target="_blank" rel="noreferrer" className="platform-link">
+                    Open <ExternalLink size={10} />
                   </a>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Queued Waiting Notice (Clean, non-alarming) */}
-          {spotlightJob.status === 'QUEUED' && (
-            <div className="ios-notice-banner info">
-              <div className="ios-notice-content">
-                <div className="ios-notice-title">
-                  <Clock size={15} strokeWidth={2.5} />
-                  <span>
-                    {spotlightJob.queue_position 
-                      ? `Position #${spotlightJob.queue_position} in Queue` 
-                      : 'Queued & Ready'}
-                  </span>
-                </div>
-                <p className="ios-notice-desc">
-                  {spotlightJob.queue_reason || 'Waiting for previous Reel workflow to finish. Auto-executes next.'}
-                </p>
-                {spotlightJob.scheduled_for && (
-                  <span className="ios-notice-time">
-                    Scheduled For: {new Date(spotlightJob.scheduled_for).toLocaleString([], { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' })}
-                  </span>
-                )}
+          {spotlight.status === 'QUEUED' && (
+            <div className="alert info">
+              <div className="alert-body">
+                <div className="alert-title"><Clock size={14} />Position {spotlight.queue_position ?? '—'} in queue</div>
+                <p className="alert-desc">{spotlight.queue_reason || 'Will auto-start when current reel finishes.'}</p>
               </div>
-              <button
-                className="ios-banner-btn run-now"
-                onClick={() => handleRunNow(spotlightJob.id)}
-                disabled={actionLoading === spotlightJob.id}
-                title="Prioritize this Reel to run next"
-              >
-                <Zap size={14} strokeWidth={2.5} />
-                <span>{actionLoading === spotlightJob.id ? 'Starting...' : 'Run Now'}</span>
+              <button className="alert-btn runnow" onClick={() => handleRunNow(spotlight.id)} disabled={loading === spotlight.id}>
+                <Zap size={12} />{loading === spotlight.id ? '...' : 'Run now'}
               </button>
             </div>
           )}
 
-          {/* Failed Notice with Retry and Dismiss */}
-          {spotlightJob.status === 'FAILED' && (
-            <div className="ios-notice-banner error">
-              <div className="ios-notice-content">
-                <div className="ios-notice-title">
-                  <AlertCircle size={15} strokeWidth={2.5} />
-                  <span>Publishing Failed</span>
-                </div>
-                <p className="ios-notice-desc">{spotlightJob.error_message || 'Destination API rejected upload.'}</p>
-                {spotlightJob.error_message?.includes('sessionid') && onNavigateToSettings && (
-                  <button 
-                    className="ios-fix-hint-btn" 
-                    onClick={onNavigateToSettings}
-                    type="button"
-                  >
-                    <span>Tap to Add Instagram Cookie in Settings &rarr;</span>
-                  </button>
+          {spotlight.status === 'FAILED' && (
+            <div className="alert error">
+              <div className="alert-body">
+                <div className="alert-title"><AlertCircle size={14} />Publishing failed</div>
+                <p className="alert-desc">{spotlight.error_message || 'Upload rejected by destination API.'}</p>
+                {spotlight.error_message?.includes('sessionid') && onNavigateToSettings && (
+                  <button className="alert-hint-btn" onClick={onNavigateToSettings}>Fix: add Instagram cookie in Settings →</button>
                 )}
-              </div>
-              <div className="ios-banner-actions">
-                <button
-                  className="ios-banner-btn retry"
-                  onClick={() => handleRetry(spotlightJob.id)}
-                  disabled={actionLoading === spotlightJob.id}
-                >
-                  <RotateCcw size={14} strokeWidth={2.5} />
-                  <span>{actionLoading === spotlightJob.id ? 'Retrying...' : 'Retry'}</span>
-                </button>
+                <div className="alert-actions">
+                  <button className="alert-btn retry" onClick={() => handleRetry(spotlight.id)} disabled={loading === spotlight.id}>
+                    <RotateCcw size={12} />{loading === spotlight.id ? '...' : 'Retry'}
+                  </button>
+                  <button className="alert-btn dismiss" onClick={() => setDismissed(spotlight.id)}>Dismiss</button>
+                </div>
               </div>
             </div>
           )}
         </div>
       ) : (
-        <div className="ios-card ios-empty-hero">
-          <div className="ios-empty-icon">
-            <Play size={24} />
-          </div>
-          <h3>Ready to Cross-Post</h3>
-          <p>Share any Instagram Reel using the native Share menu or tap New Reel above.</p>
+        <div className="empty-hero">
+          <div className="empty-hero-icon"><Play size={22} /></div>
+          <h3>Ready to cross-post</h3>
+          <p>Share any public Instagram Reel using the Share menu, or tap New Reel above.</p>
         </div>
       )}
 
-      {/* Up Next In Queue */}
+      {/* Queue */}
       {queuedJobs.length > 0 && (
         <>
-          <div className="ios-section-header" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
-            <span>Queue ({queuedJobs.length})</span>
-          </div>
-
-          <div className="ios-queue-list">
-            {queuedJobs.map((qJob, idx) => (
-              <div key={qJob.id} className="ios-card ios-queue-item-card">
-                <div className="ios-queue-item-left">
-                  <div className="ios-queue-badge">
-                    <span>#{qJob.queue_position || idx + 1}</span>
-                  </div>
-                  <div className="ios-queue-info">
-                    <span className="ios-queue-url">
-                      {qJob.source_url.replace(/^https?:\/\/(www\.)?instagram\.com\//, '')}
-                    </span>
-                    <span className="ios-queue-subtext">
-                      {qJob.queue_reason || 'Waiting in line — will auto-start'}
-                    </span>
-                  </div>
+          <p className="section-label">Queue ({queuedJobs.length})</p>
+          <div className="list-group">
+            {queuedJobs.map((j, i) => (
+              <div key={j.id} className="list-row">
+                <div className="queue-num">#{j.queue_position ?? i + 1}</div>
+                <div className="list-row-left" style={{ paddingLeft: 8 }}>
+                  <div className="list-row-url">{j.source_url.replace(/^https?:\/\/(www\.)?instagram\.com\//, '')}</div>
+                  <div className="list-row-meta">{j.queue_reason || 'Waiting...'}</div>
                 </div>
-
-                <div className="ios-queue-item-right">
-                  <button
-                    className="ios-mini-action-btn"
-                    onClick={() => handleRunNow(qJob.id)}
-                    disabled={actionLoading === qJob.id}
-                    title="Prioritize to run immediately"
-                  >
-                    <Zap size={13} strokeWidth={2.5} />
-                    <span>Run Now</span>
-                  </button>
-                </div>
+                <button className="mini-btn runnow" onClick={() => handleRunNow(j.id)} disabled={loading === j.id}>
+                  <Zap size={11} />Run
+                </button>
               </div>
             ))}
           </div>
         </>
       )}
 
-      {/* Recent Activity Section */}
-      <div className="ios-section-header" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
-        <span>Recent</span>
-      </div>
-
-      <div className="ios-grouped-list">
+      {/* Recent */}
+      <p className="section-label">Recent</p>
+      <div className="list-group">
         {jobs.length === 0 ? (
-          <div className="ios-empty-row">No jobs in queue</div>
+          <div className="empty-row">No jobs yet</div>
         ) : (
-          jobs.slice(0, 8).map((job) => (
-            <div key={job.id} className="ios-list-row">
-              <div className="ios-row-main">
-                <div className="ios-row-url">
-                  {job.source_url.replace(/^https?:\/\/(www\.)?instagram\.com\//, '')}
-                </div>
-                <div className="ios-row-meta">
-                  <span>{new Date(job.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                  <span className="ios-dot-separator">&bull;</span>
-                  <span>YT: {job.youtube_status}</span>
-                  <span className="ios-dot-separator">&bull;</span>
-                  <span>FB: {job.facebook_status}</span>
+          jobs.slice(0, 8).map(j => (
+            <div key={j.id} className="list-row">
+              <div className="list-row-left">
+                <div className="list-row-url">{j.source_url.replace(/^https?:\/\/(www\.)?instagram\.com\//, '')}</div>
+                <div className="list-row-meta">
+                  <span>{new Date(j.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span className="sep">·</span>
+                  <span>YT: {j.youtube_status}</span>
+                  <span className="sep">·</span>
+                  <span>FB: {j.facebook_status}</span>
                 </div>
               </div>
-              <div className="ios-row-end">
-                {renderStatusBadge(job.status)}
-                {job.status === 'QUEUED' && (
-                  <button
-                    className="ios-mini-action-btn"
-                    onClick={() => handleRunNow(job.id)}
-                    disabled={actionLoading === job.id}
-                    title="Run Now"
-                  >
-                    <Zap size={13} strokeWidth={2.5} />
-                  </button>
+              <div className="list-row-right">
+                <Badge status={j.status} />
+                {j.status === 'QUEUED' && (
+                  <button className="mini-btn runnow" onClick={() => handleRunNow(j.id)} disabled={loading === j.id}><Zap size={11} /></button>
                 )}
-                {job.status === 'FAILED' && (
-                  <button
-                    className="ios-mini-action-btn retry"
-                    onClick={() => handleRetry(job.id)}
-                    disabled={actionLoading === job.id}
-                    title="Retry"
-                  >
-                    <RotateCcw size={13} strokeWidth={2.5} />
-                  </button>
+                {j.status === 'FAILED' && (
+                  <button className="mini-btn retry" onClick={() => handleRetry(j.id)} disabled={loading === j.id}><RotateCcw size={11} /></button>
                 )}
               </div>
             </div>

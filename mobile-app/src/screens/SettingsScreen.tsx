@@ -1,304 +1,181 @@
 import React, { useState, useEffect } from 'react';
-import { Server, Check, AlertCircle, Save, ShieldCheck, KeyRound, ExternalLink, Cookie } from 'lucide-react';
+import { Check, AlertCircle, Save, Server, KeyRound, Cookie } from 'lucide-react';
 import { YoutubeIcon, FacebookIcon } from '../components/Icons';
 import type { AccountStatus } from '../types';
 import { getStoredApiBase, setStoredApiBase } from '../services/nativeBridge';
 import { fetchAccounts, updateFacebookToken, updateInstagramSession, fetchInstagramStatus } from '../services/api';
 
-interface Props {
-  accounts: AccountStatus | null;
-  onRefreshAccounts: () => void;
-}
+interface Props { accounts: AccountStatus | null; onRefreshAccounts: () => void; }
 
 export const SettingsScreen: React.FC<Props> = ({ accounts, onRefreshAccounts }) => {
-  const [apiUrl, setApiUrl] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [testResult, setTestResult] = useState<{ success: boolean; msg: string } | null>(null);
-
-  // Advanced toggles
+  const [apiUrl, setApiUrl]       = useState('');
+  const [saving, setSaving]       = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
-
-  // Facebook Token State
-  const [fbToken, setFbToken] = useState('');
-  const [savingFbToken, setSavingFbToken] = useState(false);
-  const [fbResult, setFbResult] = useState<{ success: boolean; msg: string } | null>(null);
-
-  // Instagram Cookie State
-  const [igSessionId, setIgSessionId] = useState('');
-  const [savingIg, setSavingIg] = useState(false);
-  const [igConfigured, setIgConfigured] = useState(true);
-  const [igResult, setIgResult] = useState<{ success: boolean; msg: string } | null>(null);
+  const [fbToken, setFbToken]     = useState('');
+  const [savingFb, setSavingFb]   = useState(false);
+  const [fbResult, setFbResult]   = useState<{ ok: boolean; msg: string } | null>(null);
+  const [igSession, setIgSession] = useState('');
+  const [savingIg, setSavingIg]   = useState(false);
+  const [igResult, setIgResult]   = useState<{ ok: boolean; msg: string } | null>(null);
 
   useEffect(() => {
     getStoredApiBase().then(setApiUrl);
-    fetchInstagramStatus().then(st => setIgConfigured(st.configured || true)).catch(() => {});
+    fetchInstagramStatus().catch(() => {});
   }, []);
 
   const handleSave = async () => {
-    setSaving(true);
-    setTestResult(null);
+    setSaving(true); setTestResult(null);
     try {
       await setStoredApiBase(apiUrl);
       const acc = await fetchAccounts();
-      const connectedCount = (acc.youtube.connected ? 1 : 0) + (acc.facebook.connected ? 1 : 0);
-      setTestResult({
-        success: true,
-        msg: `Connection successful (${connectedCount} destinations active)`
-      });
+      const n = (acc.youtube.connected ? 1 : 0) + (acc.facebook.connected ? 1 : 0);
+      setTestResult({ ok: true, msg: `Connected — ${n} destination${n !== 1 ? 's' : ''} active` });
       onRefreshAccounts();
-    } catch (err: any) {
-      setTestResult({
-        success: false,
-        msg: err.message || 'Could not connect to server'
-      });
-    } finally {
-      setSaving(false);
-    }
+    } catch (e: any) {
+      setTestResult({ ok: false, msg: e.message || 'Could not connect' });
+    } finally { setSaving(false); }
   };
 
-  const handleSaveFbToken = async () => {
-    if (!fbToken.trim()) {
-      alert('Please enter a Facebook token');
-      return;
-    }
-    setSavingFbToken(true);
-    setFbResult(null);
+  const handleSaveFb = async () => {
+    if (!fbToken.trim()) { alert('Enter a Facebook token'); return; }
+    setSavingFb(true); setFbResult(null);
     try {
       const res = await updateFacebookToken(fbToken.trim());
-      setFbResult({
-        success: true,
-        msg: `Permanent Page Token saved for "${res.page_name}"! It will never expire.`
-      });
-      setFbToken('');
-      onRefreshAccounts();
-    } catch (err: any) {
-      setFbResult({
-        success: false,
-        msg: err.message || 'Failed to validate or exchange Facebook token'
-      });
-    } finally {
-      setSavingFbToken(false);
-    }
+      setFbResult({ ok: true, msg: `Saved for "${res.page_name}"` });
+      setFbToken(''); onRefreshAccounts();
+    } catch (e: any) {
+      setFbResult({ ok: false, msg: e.message || 'Failed to validate token' });
+    } finally { setSavingFb(false); }
   };
 
-  const handleSaveIgSession = async () => {
-    if (!igSessionId.trim()) {
-      alert('Please enter an Instagram sessionid');
-      return;
-    }
-    setSavingIg(true);
-    setIgResult(null);
+  const handleSaveIg = async () => {
+    if (!igSession.trim()) { alert('Enter a session ID'); return; }
+    setSavingIg(true); setIgResult(null);
     try {
-      const res = await updateInstagramSession(igSessionId.trim());
-      setIgResult({
-        success: true,
-        msg: res.message || 'Instagram session configured! Cloud downloads enabled.'
-      });
-      setIgConfigured(true);
-      setIgSessionId('');
-    } catch (err: any) {
-      setIgResult({
-        success: false,
-        msg: err.message || 'Failed to save Instagram session'
-      });
-    } finally {
-      setSavingIg(false);
-    }
+      const res = await updateInstagramSession(igSession.trim());
+      setIgResult({ ok: true, msg: res.message || 'Instagram session saved' });
+      setIgSession('');
+    } catch (e: any) {
+      setIgResult({ ok: false, msg: e.message || 'Failed to save session' });
+    } finally { setSavingIg(false); }
   };
 
-  const isFbConnected = accounts?.facebook.connected ?? true;
-  const isYtConnected = accounts?.youtube.connected ?? true;
+  const ytOk = accounts?.youtube.connected ?? false;
+  const fbOk = accounts?.facebook.connected ?? false;
 
   return (
-    <div className="ios-screen-body">
-      <div className="ios-screen-top-bar">
-        <div>
-          <h1 className="ios-large-title">Settings</h1>
-          <p className="ios-headline-sub">Accounts & server</p>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div>
+        <h1 className="page-title">Settings</h1>
+        <p className="page-sub">Accounts & server</p>
       </div>
 
-      {/* Connected Destinations */}
-      <div className="ios-section-header" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
-        <span>Destinations</span>
-      </div>
-
-      <div className="ios-grouped-list">
-        {/* YouTube */}
-        <div className="ios-list-row">
-          <div className="ios-account-meta">
-            <div className="ios-dest-icon yt sm">
-              <YoutubeIcon size={14} />
-            </div>
-            <div>
-              <div className="ios-account-name">YouTube Shorts</div>
-              <div className="ios-account-id">
-                {accounts?.youtube.channel_name || (isYtConnected ? 'Connected' : 'Not connected')}
+      {/* Connected accounts */}
+      <div>
+        <p className="section-label">Destinations</p>
+        <div className="list-group">
+          <div className="list-row">
+            <div className="settings-row" style={{ flex: 1 }}>
+              <div className="settings-icon yt"><YoutubeIcon size={16} /></div>
+              <div className="settings-info">
+                <div className="settings-name">YouTube Shorts</div>
+                <div className="settings-sub">{accounts?.youtube.channel_name || (ytOk ? 'Connected' : 'Not connected')}</div>
               </div>
             </div>
+            <span className={`status-pill ${ytOk ? 'on' : 'off'}`}>{ytOk ? 'Connected' : 'Disconnected'}</span>
           </div>
-          <span className={`ios-mini-pill ${isYtConnected ? 'online' : ''}`} style={!isYtConnected ? { opacity: 0.55 } : undefined}>
-            {isYtConnected ? 'Connected' : 'Disconnected'}
-          </span>
-        </div>
-
-        {/* Facebook */}
-        <div className="ios-list-row">
-          <div className="ios-account-meta">
-            <div className="ios-dest-icon fb sm">
-              <FacebookIcon size={14} />
-            </div>
-            <div>
-              <div className="ios-account-name">Facebook Reels</div>
-              <div className="ios-account-id">
-                {accounts?.facebook.page_name || (isFbConnected ? 'Connected' : 'Not connected')}
+          <div className="list-row">
+            <div className="settings-row" style={{ flex: 1 }}>
+              <div className="settings-icon fb"><FacebookIcon size={16} /></div>
+              <div className="settings-info">
+                <div className="settings-name">Facebook Reels</div>
+                <div className="settings-sub">{accounts?.facebook.page_name || (fbOk ? 'Connected' : 'Not connected')}</div>
               </div>
             </div>
+            <span className={`status-pill ${fbOk ? 'on' : 'off'}`}>{fbOk ? 'Connected' : 'Disconnected'}</span>
           </div>
-          <span className={`ios-mini-pill ${isFbConnected ? 'online' : ''}`} style={!isFbConnected ? { opacity: 0.55 } : undefined}>
-            {isFbConnected ? 'Connected' : 'Disconnected'}
-          </span>
         </div>
       </div>
 
-      {/* Backend Server Group */}
-      <div className="ios-section-header" style={{ marginTop: '1.25rem', textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
-        <span>Server</span>
-      </div>
-
-      <div className="ios-card ios-form-card">
-        <div className="ios-field-row">
-          <label className="ios-field-label">
-            <Server size={14} />
-            <span>API URL</span>
-          </label>
-          <input
-            type="url"
-            className="ios-text-input"
-            value={apiUrl}
-            onChange={(e) => setApiUrl(e.target.value)}
-            placeholder="https://18.215.164.180.sslip.io"
-          />
-        </div>
-
-        <button className="ios-save-btn" onClick={handleSave} disabled={saving}>
-          <Save size={15} strokeWidth={2.5} />
-          <span>{saving ? 'Testing Connection...' : 'Save & Test Connection'}</span>
-        </button>
-
-        {testResult && (
-          <div className={`ios-test-alert ${testResult.success ? 'success' : 'error'}`}>
-            {testResult.success ? (
-              <Check size={14} strokeWidth={2.5} />
-            ) : (
-              <AlertCircle size={14} strokeWidth={2.5} />
-            )}
-            <span>{testResult.msg}</span>
+      {/* Server */}
+      <div>
+        <p className="section-label">Backend server</p>
+        <div className="form-card">
+          <div className="field-row">
+            <label className="field-label"><Server size={13} />API URL</label>
+            <input className="text-input" type="url" value={apiUrl} onChange={e => setApiUrl(e.target.value)} placeholder="https://18.215.164.180.sslip.io" />
           </div>
-        )}
+          <button className="btn-full primary" onClick={handleSave} disabled={saving}>
+            <Save size={15} />{saving ? 'Testing...' : 'Save & test connection'}
+          </button>
+          {testResult && (
+            <div className={`result-banner ${testResult.ok ? 'ok' : 'err'}`}>
+              {testResult.ok ? <Check size={14} /> : <AlertCircle size={14} />}
+              {testResult.msg}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Collapsible Advanced Token Manager */}
-      <div style={{ marginTop: '1.25rem', textAlign: 'center' }}>
-        <button
-          type="button"
-          className="ios-text-button"
-          onClick={() => setShowAdvanced(!showAdvanced)}
-        >
-          {showAdvanced ? 'Hide Advanced Token Settings ▲' : 'Advanced: Change Access Tokens ▼'}
+      {/* Advanced */}
+      <div style={{ textAlign: 'center' }}>
+        <button className="btn-ghost" onClick={() => setShowAdvanced(!showAdvanced)}>
+          {showAdvanced ? 'Hide advanced ▲' : 'Advanced token settings ▼'}
         </button>
       </div>
 
       {showAdvanced && (
         <>
-          {/* Facebook Token Management Group */}
-          <div className="ios-section-header" style={{ marginTop: '1rem' }}>
-            <span>UPDATE FACEBOOK TOKEN (OPTIONAL)</span>
-          </div>
-
-          <div className="ios-card ios-form-card">
-            <p className="ios-field-hint">
-              Current Token is permanently active with No Expiry. Only use this if you want to switch to a different Facebook Page.
-            </p>
-
-            <div className="ios-field-row">
-              <label className="ios-field-label">
-                <KeyRound size={14} />
-                <span>New Token</span>
-              </label>
-              <input
-                type="password"
-                className="ios-text-input"
-                value={fbToken}
-                onChange={(e) => setFbToken(e.target.value)}
-                placeholder="Paste new EAA... token"
-              />
-            </div>
-
-            <button 
-              className="ios-save-btn fb-token-btn" 
-              onClick={handleSaveFbToken} 
-              disabled={savingFbToken || !fbToken.trim()}
-            >
-              <FacebookIcon size={14} />
-              <span>{savingFbToken ? 'Exchanging...' : 'Update & Lock Permanent'}</span>
-            </button>
-
-            {fbResult && (
-              <div className={`ios-test-alert ${fbResult.success ? 'success' : 'error'}`}>
-                {fbResult.success ? <Check size={14} /> : <AlertCircle size={14} />}
-                <span>{fbResult.msg}</span>
+          <div>
+            <p className="section-label">Facebook token</p>
+            <div className="form-card">
+              <p style={{ fontSize: '0.75rem', color: 'var(--text2)', lineHeight: 1.4 }}>
+                Only needed if the current token expired. Paste a fresh token from Graph API Explorer.
+              </p>
+              <div className="field-row">
+                <label className="field-label"><KeyRound size={13} />Token</label>
+                <input className="text-input" type="password" value={fbToken} onChange={e => setFbToken(e.target.value)} placeholder="EAA..." />
               </div>
-            )}
-          </div>
-
-          {/* Instagram Cloud Session Cookie Group */}
-          <div className="ios-section-header">
-            <span>CUSTOM INSTAGRAM COOKIE (OPTIONAL)</span>
-          </div>
-
-          <div className="ios-card ios-form-card">
-            <p className="ios-field-hint">
-              Smart Proxy is already active for cloud downloads. You can optionally add a custom Instagram <code>sessionid</code>.
-            </p>
-
-            <div className="ios-field-row">
-              <label className="ios-field-label">
-                <Cookie size={14} />
-                <span>Session ID</span>
-              </label>
-              <input
-                type="password"
-                className="ios-text-input"
-                value={igSessionId}
-                onChange={(e) => setIgSessionId(e.target.value)}
-                placeholder="e.g. 54321%3AB... (from cookies)"
-              />
+              <button className="btn-full primary" onClick={handleSaveFb} disabled={savingFb || !fbToken.trim()}>
+                <FacebookIcon size={14} />{savingFb ? 'Saving...' : 'Save token'}
+              </button>
+              {fbResult && (
+                <div className={`result-banner ${fbResult.ok ? 'ok' : 'err'}`}>
+                  {fbResult.ok ? <Check size={14} /> : <AlertCircle size={14} />}
+                  {fbResult.msg}
+                </div>
+              )}
             </div>
+          </div>
 
-            <button 
-              className="ios-save-btn ig-token-btn" 
-              onClick={handleSaveIgSession} 
-              disabled={savingIg || !igSessionId.trim()}
-            >
-              <Cookie size={14} />
-              <span>{savingIg ? 'Saving...' : 'Save Custom Session'}</span>
-            </button>
-
-            {igResult && (
-              <div className={`ios-test-alert ${igResult.success ? 'success' : 'error'}`}>
-                {igResult.success ? <Check size={14} /> : <AlertCircle size={14} />}
-                <span>{igResult.msg}</span>
+          <div>
+            <p className="section-label">Instagram cookie</p>
+            <div className="form-card">
+              <p style={{ fontSize: '0.75rem', color: 'var(--text2)', lineHeight: 1.4 }}>
+                If Instagram blocks the cloud download, add your sessionid cookie here.
+              </p>
+              <div className="field-row">
+                <label className="field-label"><Cookie size={13} />Session ID</label>
+                <input className="text-input" type="password" value={igSession} onChange={e => setIgSession(e.target.value)} placeholder="54321%3AB..." />
               </div>
-            )}
+              <button className="btn-full primary" onClick={handleSaveIg} disabled={savingIg || !igSession.trim()}>
+                <Cookie size={14} />{savingIg ? 'Saving...' : 'Save session'}
+              </button>
+              {igResult && (
+                <div className={`result-banner ${igResult.ok ? 'ok' : 'err'}`}>
+                  {igResult.ok ? <Check size={14} /> : <AlertCircle size={14} />}
+                  {igResult.msg}
+                </div>
+              )}
+            </div>
           </div>
         </>
       )}
 
-      {/* App Info Footer */}
-      <div className="ios-about-card">
-        <ShieldCheck size={18} className="ios-shield-icon" />
-        <p className="ios-about-title">ReelBridge v1.2.0</p>
+      <div className="about-footer">
+        <p>ReelBridge v1.2.0</p>
+        <p>YouTube Shorts · Facebook Reels · Instagram yt-dlp</p>
       </div>
     </div>
   );
