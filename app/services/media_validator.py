@@ -108,10 +108,11 @@ def validate_and_normalize_video(video_path: Path, output_dir: Path) -> Path:
         "-y",
         "-i", str(video_path),
         "-c:v", "libx264",
-        "-crf", "20",
-        "-preset", "fast",
+        "-crf", "23",
+        "-preset", "ultrafast",
+        "-threads", "1",
         "-c:a", "aac",
-        "-b:a", "192k",
+        "-b:a", "128k",
         "-movflags", "+faststart",
         str(normalized_path)
     ]

@@ -98,7 +98,8 @@ def update_facebook_token(req: FacebookTokenRequest, db: Session = Depends(get_d
         err_msg = data.get("error", {}).get("message", "Token is invalid")
         raise HTTPException(status_code=400, detail=f"Meta rejected token: {err_msg}")
 
-    # 4. Save to database
+    # 4. Save to database and update in-memory settings
+    settings.FACEBOOK_PAGE_ACCESS_TOKEN = final_token
     acc = db.query(ConnectedAccount).filter_by(platform="facebook").first()
     if not acc:
         acc = ConnectedAccount(platform="facebook", platform_user_id=page_id)

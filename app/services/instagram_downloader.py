@@ -60,7 +60,7 @@ def download_instagram_video(url: str, output_dir: Path) -> dict:
         cookie_file = str(target_cookie)
 
     ydl_opts = {
-        "format": "bv*+ba/b",
+        "format": "bestvideo[vcodec^=avc1]+bestaudio[acodec^=mp4a]/best[vcodec^=avc1]/bv*+ba/b",
         "merge_output_format": "mp4",
         "outtmpl": out_template,
         "noplaylist": True,

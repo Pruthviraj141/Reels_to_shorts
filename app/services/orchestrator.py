@@ -102,7 +102,7 @@ async def execute_job_pipeline(job_id: str):
                     # 1. DOWNLOADING
                     job.status = JobStatus.DOWNLOADING
                     db.commit()
-                    download_res = download_instagram_video(job.source_url, temp_dir)
+                    download_res = await asyncio.to_thread(download_instagram_video, job.source_url, temp_dir)
                     raw_video_path = download_res["video_path"]
 
                     # 2. EXTRACTING_METADATA
@@ -115,16 +115,21 @@ async def execute_job_pipeline(job_id: str):
                     # 3. VALIDATING_VIDEO
                     job.status = JobStatus.VALIDATING_VIDEO
                     db.commit()
-                    valid_video_path = validate_and_normalize_video(raw_video_path, temp_dir)
+                    valid_video_path = await asyncio.to_thread(validate_and_normalize_video, raw_video_path, temp_dir)
 
                     # 4. GENERATING_CAPTION (if not already generated)
                     if not job.generated_youtube_title or not job.generated_facebook_caption:
                         job.status = JobStatus.GENERATING_CAPTION
                         db.commit()
-                        captions = generate_reel_captions(
-                            original_caption=job.original_caption or "",
+                        caption_input = (job.original_caption or "").strip()
+                        instructions_input = (job.user_instructions or "").strip()
+                        if not caption_input and not instructions_input:
+                            caption_input = f"Trending short video reel by @{job.source_username or 'creator'}"
+                        captions = await asyncio.to_thread(
+                            generate_reel_captions,
+                            original_caption=caption_input,
                             source_username=job.source_username or "",
-                            user_instructions=job.user_instructions or ""
+                            user_instructions=instructions_input
                         )
                         job.generated_x_caption = captions["x_text"]
                         job.generated_youtube_title = captions["youtube_title"]
@@ -180,7 +185,7 @@ async def execute_job_pipeline(job_id: str):
                         except YouTubePublishError as ye:
                             logger.error(f"YouTube publishing failed: {ye}")
                             err_str = str(ye).lower()
-                            if "quotaexceeded" in err_str or "dailylimitexceeded" in err_str or "403" in err_str:
+                            if "quotaexceeded" in err_str or "dailylimitexceeded" in err_str or "ratelimitexceeded" in err_str:
                                 job.youtube_status = PlatformPublishStatus.QUEUED
                                 job.scheduled_for = get_next_youtube_quota_reset()
                                 job.queue_reason = "YouTube daily quota reached. Auto-queued for next 24-hr reset."
@@ -234,13 +239,13 @@ async def execute_job_pipeline(job_id: str):
                     job.status = JobStatus.CLEANUP
                     db.commit()
 
-            # Determine final status based on connected targets
+            # Determine final status based on connected non-skipped targets
             targets = []
-            if x_account:
+            if x_account and job.x_status != PlatformPublishStatus.SKIPPED:
                 targets.append(job.x_status)
-            if yt_account:
+            if yt_account and job.youtube_status != PlatformPublishStatus.SKIPPED:
                 targets.append(job.youtube_status)
-            if fb_connected:
+            if fb_connected and job.facebook_status != PlatformPublishStatus.SKIPPED:
                 targets.append(job.facebook_status)
 
             if any(s == PlatformPublishStatus.QUEUED for s in targets):
