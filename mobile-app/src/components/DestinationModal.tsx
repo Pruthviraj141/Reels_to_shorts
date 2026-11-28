@@ -85,7 +85,7 @@ export const DestinationModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit}>
           {/* Reel URL Input Field */}
-          <div className="ios-section-label">INSTAGRAM REEL URL</div>
+          <div className="ios-section-label" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.82rem' }}>Reel URL</div>
           <div className="ios-url-input-box">
             <div className="ios-url-icon">
               <Link size={16} />
@@ -109,7 +109,7 @@ export const DestinationModal: React.FC<Props> = ({
             <p className="ios-caption-snippet">"{sharedCaption.slice(0, 110)}..."</p>
           )}
 
-          <div className="ios-section-label">DESTINATIONS</div>
+          <div className="ios-section-label" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.82rem' }}>Destination</div>
           
           <div className="ios-dest-group">
             {/* Both YouTube & Facebook (Recommended) */}
@@ -169,21 +169,16 @@ export const DestinationModal: React.FC<Props> = ({
           </div>
 
           {/* AI Instructions */}
-          <div className="ios-section-label" style={{ marginTop: '1.25rem' }}>CUSTOM AI PROMPT (OPTIONAL)</div>
+          <div className="ios-section-label" style={{ marginTop: '1.25rem', textTransform: 'none', letterSpacing: 'normal', fontSize: '0.82rem' }}>Caption note (optional)</div>
           <div className="ios-input-wrapper">
             <Sparkles size={16} className="ios-input-icon" />
             <input
               type="text"
               className="ios-text-input"
-              placeholder="e.g. Add 3 viral tech hashtags and hype tone"
+              placeholder="e.g. Short caption, 3 hashtags"
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
             />
-          </div>
-
-          <div className="ios-privacy-notice">
-            <span className="ios-privacy-dot" />
-            <span>Clean, auto-normalized 9:16 vertical video with zero storage leak.</span>
           </div>
 
           <div className="ios-sheet-actions">

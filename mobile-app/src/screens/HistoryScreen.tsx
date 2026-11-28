@@ -21,11 +21,7 @@ export const HistoryScreen: React.FC<Props> = ({ jobs, onRefresh }) => {
         </button>
       </div>
 
-      <div className="ios-section-header">
-        <span>ALL JOBS ({jobs.length})</span>
-      </div>
-
-      <div className="ios-history-stream">
+      <div className="ios-history-stream" style={{ marginTop: '0.75rem' }}>
         {jobs.length === 0 ? (
           <div className="ios-card ios-empty-hero">
             <div className="ios-empty-icon">

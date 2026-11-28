@@ -114,13 +114,13 @@ export const SettingsScreen: React.FC<Props> = ({ accounts, onRefreshAccounts })
       <div className="ios-screen-top-bar">
         <div>
           <h1 className="ios-large-title">Settings</h1>
-          <p className="ios-headline-sub">Permanent tokens & destinations</p>
+          <p className="ios-headline-sub">Accounts & server</p>
         </div>
       </div>
 
-      {/* Verified Permanent Credentials Group */}
-      <div className="ios-section-header">
-        <span>PERMANENT DESTINATIONS (ACTIVE)</span>
+      {/* Connected Destinations */}
+      <div className="ios-section-header" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
+        <span>Destinations</span>
       </div>
 
       <div className="ios-grouped-list">
@@ -133,12 +133,12 @@ export const SettingsScreen: React.FC<Props> = ({ accounts, onRefreshAccounts })
             <div>
               <div className="ios-account-name">YouTube Shorts</div>
               <div className="ios-account-id">
-                {accounts?.youtube.channel_name || 'Youknow-141'}
+                {accounts?.youtube.channel_name || (isYtConnected ? 'Connected' : 'Not connected')}
               </div>
             </div>
           </div>
-          <span className="ios-mini-pill online">
-            Permanent Active
+          <span className={`ios-mini-pill ${isYtConnected ? 'online' : ''}`} style={!isYtConnected ? { opacity: 0.55 } : undefined}>
+            {isYtConnected ? 'Connected' : 'Disconnected'}
           </span>
         </div>
 
@@ -149,39 +149,21 @@ export const SettingsScreen: React.FC<Props> = ({ accounts, onRefreshAccounts })
               <FacebookIcon size={14} />
             </div>
             <div>
-              <div className="ios-account-name">Facebook Page Reels</div>
+              <div className="ios-account-name">Facebook Reels</div>
               <div className="ios-account-id">
-                {accounts?.facebook.page_name || 'Youknow'} (Permanent Token Loaded)
+                {accounts?.facebook.page_name || (isFbConnected ? 'Connected' : 'Not connected')}
               </div>
             </div>
           </div>
-          <span className="ios-mini-pill online">
-            Never Expires
-          </span>
-        </div>
-
-        {/* Downloader Engine */}
-        <div className="ios-list-row">
-          <div className="ios-account-meta">
-            <div className="ios-dest-icon ig sm" style={{ background: '#E1306C' }}>
-              <Cookie size={14} color="#ffffff" />
-            </div>
-            <div>
-              <div className="ios-account-name">Instagram Reel Extraction</div>
-              <div className="ios-account-id">
-                yt-dlp with Smart Cloud Proxy Resolver
-              </div>
-            </div>
-          </div>
-          <span className="ios-mini-pill online">
-            Operational
+          <span className={`ios-mini-pill ${isFbConnected ? 'online' : ''}`} style={!isFbConnected ? { opacity: 0.55 } : undefined}>
+            {isFbConnected ? 'Connected' : 'Disconnected'}
           </span>
         </div>
       </div>
 
       {/* Backend Server Group */}
-      <div className="ios-section-header" style={{ marginTop: '1.25rem' }}>
-        <span>BACKEND SERVER</span>
+      <div className="ios-section-header" style={{ marginTop: '1.25rem', textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
+        <span>Server</span>
       </div>
 
       <div className="ios-card ios-form-card">
@@ -315,11 +297,8 @@ export const SettingsScreen: React.FC<Props> = ({ accounts, onRefreshAccounts })
 
       {/* App Info Footer */}
       <div className="ios-about-card">
-        <ShieldCheck size={20} className="ios-shield-icon" />
-        <p className="ios-about-title">ReelBridge v1.2.0 (Native)</p>
-        <p className="ios-about-desc">
-          Permanent OAuth Credentials Loaded • Smart Cloud Proxy Resolver • Zero Storage Leak.
-        </p>
+        <ShieldCheck size={18} className="ios-shield-icon" />
+        <p className="ios-about-title">ReelBridge v1.2.0</p>
       </div>
     </div>
   );

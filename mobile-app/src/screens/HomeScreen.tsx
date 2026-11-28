@@ -48,17 +48,18 @@ export const HomeScreen: React.FC<Props> = ({
   onNavigateToSettings
 }) => {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [dismissedFailedId, setDismissedFailedId] = useState<string | null>(null);
 
-  // Group jobs intelligently
   const processingJob = jobs.find(j => ACTIVE_STATUSES.includes(j.status));
   const queuedJobs = jobs.filter(j => j.status === 'QUEUED');
-  const recentCompletedJobs = jobs.filter(j => 
-    ['SUCCESS', 'PARTIAL_SUCCESS', 'FAILED'].includes(j.status) && j.id !== dismissedFailedId
+  const recentCompletedJobs = jobs.filter(j =>
+    ['SUCCESS', 'PARTIAL_SUCCESS', 'FAILED'].includes(j.status)
   );
 
-  // Spotlight card priority: processing job > user-focused activeJobId > first queued > latest completed
-  const spotlightJob = processingJob || (activeJobId && activeJobId !== dismissedFailedId ? jobs.find(j => j.id === activeJobId) : null) || queuedJobs[0] || recentCompletedJobs[0];
+  const spotlightJob =
+    processingJob ||
+    (activeJobId ? jobs.find(j => j.id === activeJobId) : null) ||
+    queuedJobs[0] ||
+    recentCompletedJobs[0];
 
   const handleRunNow = async (jobId: string) => {
     setActionLoading(jobId);
@@ -163,14 +164,14 @@ export const HomeScreen: React.FC<Props> = ({
 
       {/* Spotlight Card: Active Job or Latest Completed */}
       {spotlightJob ? (
-        <div className={`ios-card ios-spotlight-card ${ACTIVE_STATUSES.includes(spotlightJob.status) ? 'is-active-pipeline' : ''}`}>
+        <div className="ios-card">
           <div className="ios-card-top-meta">
-            <span className="ios-caption-label">
-              {ACTIVE_STATUSES.includes(spotlightJob.status) 
-                ? '⚡ ACTIVE WORKFLOW IN PROGRESS' 
-                : spotlightJob.status === 'QUEUED' 
-                ? '⏳ WAITING IN QUEUE'
-                : 'LATEST COMPLETED WORKFLOW'}
+            <span style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--ios-text)' }}>
+              {ACTIVE_STATUSES.includes(spotlightJob.status)
+                ? 'Processing'
+                : spotlightJob.status === 'QUEUED'
+                ? 'Queued'
+                : 'Latest'}
             </span>
             {renderStatusBadge(spotlightJob.status)}
           </div>
@@ -182,28 +183,6 @@ export const HomeScreen: React.FC<Props> = ({
               <span className="ios-source-url-small">{spotlightJob.source_url}</span>
             </div>
           </div>
-
-          {/* Active 4-Step Pipeline Flow (Only shown when job is active) */}
-          {ACTIVE_STATUSES.includes(spotlightJob.status) && (
-            <div className="ios-pipeline-stages">
-              <div className={`ios-stage-pill ${getStageState(spotlightJob.status, 'download')}`}>
-                <Download size={12} />
-                <span>1. Download</span>
-              </div>
-              <div className={`ios-stage-pill ${getStageState(spotlightJob.status, 'validate')}`}>
-                <FileCheck2 size={12} />
-                <span>2. Inspect</span>
-              </div>
-              <div className={`ios-stage-pill ${getStageState(spotlightJob.status, 'caption')}`}>
-                <Sparkles size={12} />
-                <span>3. AI Caption</span>
-              </div>
-              <div className={`ios-stage-pill ${getStageState(spotlightJob.status, 'upload')}`}>
-                <Share2 size={12} />
-                <span>4. Publish</span>
-              </div>
-            </div>
-          )}
 
           {/* Destinations Output Grid */}
           <div className="ios-platform-grid">
@@ -321,14 +300,6 @@ export const HomeScreen: React.FC<Props> = ({
                   <RotateCcw size={14} strokeWidth={2.5} />
                   <span>{actionLoading === spotlightJob.id ? 'Retrying...' : 'Retry'}</span>
                 </button>
-                <button
-                  className="ios-banner-btn dismiss"
-                  onClick={() => setDismissedFailedId(spotlightJob.id)}
-                  title="Dismiss this error card"
-                  type="button"
-                >
-                  <span>Dismiss</span>
-                </button>
               </div>
             </div>
           )}
@@ -343,11 +314,11 @@ export const HomeScreen: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Dedicated Up Next In Queue Section */}
+      {/* Up Next In Queue */}
       {queuedJobs.length > 0 && (
         <>
-          <div className="ios-section-header">
-            <span>UP NEXT IN QUEUE ({queuedJobs.length})</span>
+          <div className="ios-section-header" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
+            <span>Queue ({queuedJobs.length})</span>
           </div>
 
           <div className="ios-queue-list">
@@ -385,8 +356,8 @@ export const HomeScreen: React.FC<Props> = ({
       )}
 
       {/* Recent Activity Section */}
-      <div className="ios-section-header">
-        <span>RECENT ACTIVITY</span>
+      <div className="ios-section-header" style={{ textTransform: 'none', letterSpacing: 'normal', fontSize: '0.85rem', fontWeight: 600 }}>
+        <span>Recent</span>
       </div>
 
       <div className="ios-grouped-list">
