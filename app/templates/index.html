@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LocalCrossPoster - Instagram to X & YouTube</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <header class="header">
+      <div class="logo-area">
+        <span class="logo-badge">LocalCrossPoster</span>
+        <span class="sub-badge">Phase 1 MVP</span>
+      </div>
+      <p class="tagline">Local Instagram Reel cross-posting to X (Twitter) & YouTube Shorts</p>
+    </header>
+
+    <!-- Account Connections Grid -->
+    <section class="section accounts-section">
+      <h2 class="section-title">Connected Accounts</h2>
+      <div class="accounts-grid">
+        <!-- X (Twitter) Card -->
+        <div class="account-card" id="x-card">
+          <div class="card-header">
+            <div class="platform-meta">
+              <svg class="platform-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+              </svg>
+              <h3>X (Twitter)</h3>
+            </div>
+            {% if x_account %}
+              <span class="badge badge-success">Connected</span>
+            {% else %}
+              <span class="badge badge-neutral">Not Connected</span>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            {% if x_account %}
+              <p class="account-info">Handle: <strong>@{{ x_account.username_or_channel_name }}</strong></p>
+              <form action="/auth/x/disconnect" method="post" class="disconnect-form">
+                <button type="submit" class="btn btn-secondary btn-sm">Disconnect</button>
+              </form>
+            {% else %}
+              <p class="account-info text-muted">OAuth 2.0 PKCE authentication required.</p>
+              <a href="/auth/x/login" class="btn btn-primary btn-sm">Connect X</a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- YouTube Card -->
+        <div class="account-card" id="youtube-card">
+          <div class="card-header">
+            <div class="platform-meta">
+              <svg class="platform-icon yt-icon" viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+              </svg>
+              <h3>YouTube Shorts</h3>
+            </div>
+            {% if youtube_account %}
+              <span class="badge badge-success">Connected</span>
+            {% else %}
+              <span class="badge badge-neutral">Not Connected</span>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            {% if youtube_account %}
+              <p class="account-info">Channel: <strong>{{ youtube_account.username_or_channel_name }}</strong></p>
+              <form action="/auth/youtube/disconnect" method="post" class="disconnect-form">
+                <button type="submit" class="btn btn-secondary btn-sm">Disconnect</button>
+              </form>
+            {% else %}
+              <p class="account-info text-muted">Google OAuth 2.0 authentication required.</p>
+              <a href="/auth/youtube/login" class="btn btn-primary btn-sm">Connect YouTube</a>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Facebook Page Card -->
+        <div class="account-card" id="facebook-card">
+          <div class="card-header">
+            <div class="platform-meta">
+              <svg class="platform-icon" viewBox="0 0 24 24" width="22" height="22" fill="#1877F2">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
+              </svg>
+              <h3>Facebook Page Reels</h3>
+            </div>
+            {% if fb_connected %}
+              <span class="badge badge-success">Connected</span>
+            {% else %}
+              <span class="badge badge-neutral">Not Connected</span>
+            {% endif %}
+          </div>
+          <div class="card-body">
+            {% if fb_connected %}
+              <p class="account-info">Page: <strong>{{ fb_display_name or (facebook_account.username_or_channel_name if facebook_account else 'Page') }}</strong></p>
+              {% if facebook_account %}
+              <form action="/auth/facebook/disconnect" method="post" class="disconnect-form">
+                <button type="submit" class="btn btn-secondary btn-sm">Disconnect</button>
+              </form>
+              {% endif %}
+            {% else %}
+              <p class="account-info text-muted">Meta Graph API authentication required.</p>
+              <a href="/auth/facebook/login" class="btn btn-primary btn-sm">Connect Facebook</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cross-Post Action Form -->
+    <section class="section form-section">
+      <h2 class="section-title">New Cross-Post Job</h2>
+
+      {% if not any_connected %}
+        <div class="alert alert-warning">
+          <strong>Action Required:</strong> Please connect at least one account (YouTube, Facebook, or X) to publish.
+        </div>
+      {% else %}
+        <div class="alert" style="background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.4); color: #93c5fd; margin-bottom: 1.25rem;">
+          <strong>Target Destinations:</strong>
+          {% set targets = [] %}
+          {% if youtube_account %}{% set _ = targets.append("YouTube Shorts") %}{% endif %}
+          {% if facebook_account %}{% set _ = targets.append("Facebook Page Reels") %}{% endif %}
+          {% if x_account %}{% set _ = targets.append("X (Twitter)") %}{% endif %}
+          Publishing to <strong>{{ targets | join(" & ") }}</strong>.
+        </div>
+      {% endif %}
+
+      <form id="publishForm" class="publish-form">
+        <div class="form-group">
+          <label for="source_url">Instagram Reel URL <span class="required">*</span></label>
+          <input 
+            type="url" 
+            id="source_url" 
+            name="source_url" 
+            placeholder="https://www.instagram.com/reel/C.../" 
+            required 
+            {% if not any_connected %}disabled{% endif %}
+          />
+          <span class="form-hint">Only paste accessible, public Instagram Reels that you own or have permission to reuse.</span>
+        </div>
+
+        <div class="form-group">
+          <label for="user_instructions">Optional Caption Instructions</label>
+          <input 
+            type="text" 
+            id="user_instructions" 
+            name="user_instructions" 
+            placeholder="e.g. emphasize the punchline, mention coding tips, etc."
+            {% if not any_connected %}disabled{% endif %}
+          />
+        </div>
+
+        <div style="margin-bottom: 1.25rem; font-size: 0.85rem; color: #34d399; display: flex; align-items: center; gap: 0.4rem;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14h2v2h-2zm0-10h2v8h-2z"/>
+          </svg>
+          Videos automatically publish as <strong>Public</strong> Shorts &amp; Reels.
+        </div>
+
+        <div class="form-actions">
+          <button 
+            type="submit" 
+            id="submitBtn" 
+            class="btn btn-accent btn-lg" 
+            {% if not any_connected %}disabled{% endif %}
+          >
+            <span>DOWNLOAD & PUBLISH</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Live Job Progress Tracker -->
+    <section class="section progress-section" id="progressSection" style="display: none;">
+      <h2 class="section-title">Publishing Pipeline Progress</h2>
+      
+      <div class="job-id-banner">
+        <span>Job ID: <strong id="currentJobId">-</strong></span>
+        <span class="status-pill" id="currentOverallStatus">INITIALIZING</span>
+      </div>
+
+      <div class="pipeline-steps">
+        <div class="step-item" id="step-1">
+          <div class="step-circle">1</div>
+          <div class="step-label">Validating URL</div>
+        </div>
+        <div class="step-item" id="step-2">
+          <div class="step-circle">2</div>
+          <div class="step-label">Downloading Video</div>
+        </div>
+        <div class="step-item" id="step-3">
+          <div class="step-circle">3</div>
+          <div class="step-label">Extracting Metadata</div>
+        </div>
+        <div class="step-item" id="step-4">
+          <div class="step-circle">4</div>
+          <div class="step-label">Generating AI Caption</div>
+        </div>
+        <div class="step-item" id="step-5">
+          <div class="step-circle">5</div>
+          <div class="step-label">Uploading to X</div>
+        </div>
+        <div class="step-item" id="step-6">
+          <div class="step-circle">6</div>
+          <div class="step-label">Uploading to YouTube</div>
+        </div>
+        <div class="step-item" id="step-7">
+          <div class="step-circle">7</div>
+          <div class="step-label">Uploading to Facebook</div>
+        </div>
+        <div class="step-item" id="step-8">
+          <div class="step-circle">8</div>
+          <div class="step-label">Cleaning Temp Files</div>
+        </div>
+        <div class="step-item" id="step-9">
+          <div class="step-circle">9</div>
+          <div class="step-label">Completed</div>
+        </div>
+      </div>
+
+      <!-- Results Grid -->
+      <div class="results-box" id="resultsBox" style="display: none;">
+        <h3>Publishing Results</h3>
+        
+        <div class="results-grid">
+          <div class="result-card" id="xResultCard">
+            <h4>X (Twitter) Post</h4>
+            <div id="xResultContent" class="result-content">Pending...</div>
+          </div>
+          <div class="result-card" id="ytResultCard">
+            <h4>YouTube Short</h4>
+            <div id="ytResultContent" class="result-content">Pending...</div>
+          </div>
+          <div class="result-card" id="fbResultCard">
+            <h4>Facebook Page Reel</h4>
+            <div id="fbResultContent" class="result-content">Pending...</div>
+          </div>
+        </div>
+
+        <div id="queueNoticeCard" class="alert alert-warning" style="display: none; margin-top: 1rem;">
+          <strong>Auto-Queued for 24-hr Quota Reset:</strong>
+          <p id="queueNoticeMessage" style="margin-top: 0.25rem; font-size: 0.9rem;"></p>
+        </div>
+
+        <div id="generatedCaptionsCard" class="captions-card" style="display: none;">
+          <h4>Generated Captions</h4>
+          <p><strong>X Caption:</strong> <span id="displayXCaption"></span></p>
+          <p><strong>YouTube Title:</strong> <span id="displayYtTitle"></span></p>
+        </div>
+
+        <div id="errorMessageBanner" class="alert alert-danger" style="display: none;"></div>
+
+        <div class="retry-action" id="retryBox" style="display: none; gap: 0.75rem; flex-wrap: wrap;">
+          <button id="retryBtn" class="btn btn-warning">Retry Failed Destination</button>
+          <button id="runNowBtn" class="btn btn-primary" style="display: none;">⚡ Run Queued Job Now</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Jobs History -->
+    {% if recent_jobs %}
+    <section class="section history-section">
+      <h2 class="section-title">Recent Jobs & Schedule Queue</h2>
+      <div class="table-wrapper">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Status</th>
+              <th>YouTube</th>
+              <th>Facebook</th>
+              <th>X</th>
+              <th>Schedule / Reset</th>
+              <th>Links / Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for job in recent_jobs %}
+              <tr>
+                <td><code>{{ job.id[:8] }}...</code></td>
+                <td>
+                  {% if job.status == 'QUEUED' %}
+                    <span class="status-tag" style="background:#f59e0b; color:#000; font-weight:600;">QUEUED</span>
+                  {% else %}
+                    <span class="status-tag status-{{ job.status.lower() }}">{{ job.status }}</span>
+                  {% endif %}
+                </td>
+                <td><span class="status-tag status-{{ job.youtube_status.lower() }}">{{ job.youtube_status }}</span></td>
+                <td><span class="status-tag status-{{ job.facebook_status.lower() }}">{{ job.facebook_status }}</span></td>
+                <td><span class="status-tag status-{{ job.x_status.lower() }}">{{ job.x_status }}</span></td>
+                <td>
+                  {% if job.scheduled_for %}
+                    <span title="{{ job.queue_reason }}" style="color: #f59e0b; font-size: 0.8rem;">⏰ {{ job.scheduled_for.strftime("%Y-%m-%d %H:%M") }} UTC</span>
+                  {% else %}
+                    -
+                  {% endif %}
+                </td>
+                <td>
+                  {% if job.status == 'QUEUED' %}
+                    <button class="btn btn-primary btn-sm run-now-btn" data-job-id="{{ job.id }}" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;">⚡ Run Now</button>
+                  {% endif %}
+                  {% if job.youtube_video_url %}
+                    <a href="{{ job.youtube_video_url }}" target="_blank" class="link">YouTube</a>
+                  {% endif %}
+                  {% if job.facebook_post_url %}
+                    <a href="{{ job.facebook_post_url }}" target="_blank" class="link">Facebook</a>
+                  {% endif %}
+                  {% if job.x_post_url %}
+                    <a href="{{ job.x_post_url }}" target="_blank" class="link">X</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+
+    <footer class="footer">
+      <p>LocalCrossPoster &copy; 2026. Runs strictly on <code>127.0.0.1</code>.</p>
+    </footer>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
+
