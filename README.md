@@ -1,10 +1,14 @@
-# LocalCrossPoster (Phase 1 MVP)
+# ReelBridge / LocalCrossPoster
 
-LocalCrossPoster is a local-only MVP application built with **FastAPI**, **SQLite**, **yt-dlp**, **FFmpeg**, and **Groq AI** that downloads permitted Instagram Reels and cross-posts them seamlessly to **X (Twitter)** and **YouTube Shorts** with AI-generated captions and guaranteed video file cleanup.
+A personal video publishing workflow with a FastAPI backend and an Android client built with React and Capacitor. It processes Instagram Reel links and publishes authorized videos to connected YouTube Shorts or Facebook Page accounts using generated captions. Only use videos you own or have permission to republish.
 
 ---
 
-## Features
+## Current features
+
+- **Android client**: accepts shared Reel links and lets the user choose a destination, manage connected accounts, and track or retry publishing jobs.
+- **Facebook Page Reels**: the backend supports Facebook publishing alongside YouTube Shorts.
+- **Background job queue**: scheduling, status tracking and retry handling are managed by the backend.
 
 - **X (Twitter) OAuth 2.0 PKCE**: Connect your X account securely; tokens are encrypted at rest with Fernet in local SQLite.
 - **YouTube Google OAuth 2.0**: Connect your YouTube channel and upload vertical/square videos directly via resumable upload.
@@ -58,7 +62,9 @@ Edit `.env` and fill in your keys:
 
 ---
 
-## Cloudflare Quick Tunnel for X OAuth (Recommended)
+## Legacy X OAuth setup
+
+The earlier local workflow included X integration. The current Android destination screen uses YouTube and Facebook. The following X-specific setup applies to that earlier integration.
 
 X (Twitter) OAuth 2.0 requires an exact HTTPS callback matching your developer portal settings. You can use Cloudflare Quick Tunnel to expose your local server securely without deploying:
 
@@ -134,11 +140,25 @@ Open your browser at `http://127.0.0.1:8000`.
 
 ## Running Automated Tests
 
-Run the full pytest suite (all 13 automated tests run with mocks and zero network/API side effects):
+Run the pytest suite:
 
 ```bash
 .venv/bin/pytest -v
 ```
+
+---
+
+## Android client
+
+The `mobile-app/` folder contains the React and Capacitor client. Configure both the backend and the API base URL in the client settings before connecting accounts or submitting jobs.
+
+```bash
+cd mobile-app
+npm install
+npm run dev
+```
+
+See [the mobile app design notes](app.md) for the Android share-sheet workflow. The backend handles video processing and publishing; the app is an API client. Use this as a personal development instance; the mobile API is not designed as a publicly exposed multi-user service.
 
 ---
 
